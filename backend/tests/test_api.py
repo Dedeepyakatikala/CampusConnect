@@ -33,5 +33,5 @@ def test_duplicate_email_and_phone_validation():
     assert duplicate.status_code == 409
 
 
-def test_dashboard_api_is_public():
-    assert client.get("/students").status_code == 200
+def test_unauthorized_api_access():
+    assert client.get("/students").status_code == 403

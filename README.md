@@ -7,11 +7,11 @@ Responsive React + TypeScript frontend and FastAPI backend for campus recruitmen
 - Persistent students, colleges, drives, test scores, and interview progression
 - Student and college CSV import with preview, templates, and row-level results
 - Search, filters, sorting, pagination, and filtered CSV exports
-- Sample colleges, drives, and applicants on a new empty database
+- Sample data seeding tops up colleges and drives to 30 each and applicants to 30 per pipeline stage
 - Resume upload support
 - Online-test mark-range filter
 - Direct dashboard access without a login page
-- Public local and production recruitment APIs
+- JWT-protected recruitment APIs
 - 30-second refresh polling from the frontend
 
 ## Local development
@@ -90,7 +90,7 @@ The included file storage is local disk and is suitable for local development or
 
 ## Access
 
-The recruitment dashboard opens directly and does not require login. In a public production deployment, place access-control protection such as an identity-aware proxy, VPN, or authenticated hosting platform in front of the application if it contains sensitive student data.
+The dashboard opens directly without a login page. It creates a local demo JWT session for API requests; the backend routes remain JWT-protected. The current demo login accepts any non-empty email/password pair and does not provide a real user directory or role-specific authorization. Do not expose sensitive production data with this demo authentication; connect a real identity provider and role policy before production use. Set `JWT_SECRET` to a long random environment secret in every deployed environment.
 
 ## CSV imports
 

@@ -9,6 +9,7 @@ from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from jose import jwt
 from pydantic import BaseModel
@@ -28,6 +29,7 @@ Base = declarative_base()
 
 JWT_SECRET = os.getenv("JWT_SECRET", "change-this-local-development-secret")
 JWT_ALGORITHM = "HS256"
+security = HTTPBearer()
 
 
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "./uploads"))
@@ -78,28 +80,79 @@ with engine.begin() as connection:
 
 def seed_demo_data():
     with SessionLocal() as db:
-        if db.scalar(select(func.count()).select_from(College)):
-            return
-        db.add_all([
-            College(name="IIT Madras", location="Chennai, Tamil Nadu", tier="A", contact="placement@iitm.ac.in"),
-            College(name="NIT Trichy", location="Tiruchirappalli, Tamil Nadu", tier="A", contact="placements@nitt.edu"),
-            College(name="VIT Vellore", location="Vellore, Tamil Nadu", tier="A", contact="careers@vit.ac.in"),
-            College(name="Anna University", location="Chennai, Tamil Nadu", tier="B", contact="placement@annauniv.edu"),
-        ])
+        if db.scalar(select(func.count()).select_from(College)) == 0:
+            db.add_all([
+                College(name="IIT Madras", location="Chennai, Tamil Nadu", tier="A", contact="placement@iitm.ac.in"),
+                College(name="NIT Trichy", location="Tiruchirappalli, Tamil Nadu", tier="A", contact="placements@nitt.edu"),
+                College(name="VIT Vellore", location="Vellore, Tamil Nadu", tier="A", contact="careers@vit.ac.in"),
+                College(name="Anna University", location="Chennai, Tamil Nadu", tier="B", contact="placement@annauniv.edu"),
+            ])
         db.flush()
-        db.add_all([
-            Drive(title="Hyundai Engineering Graduate Drive", college="IIT Madras", date="2026-08-12", positions=18, status="Active"),
-            Drive(title="Campus Technology Hiring 2026", college="NIT Trichy", date="2026-08-20", positions=12, status="Active"),
-            Drive(title="Mobility Systems Internship", college="VIT Vellore", date="2026-09-03", positions=20, status="Upcoming"),
-        ])
-        db.add_all([
-            Student(name="Aarav Raman", email="aarav.raman@example.edu", phone="9000001001", college="IIT Madras", department="Computer Science", graduation_year=2026, status="Selected", online_score=92, technical_status="Cleared", hr_status="Selected"),
-            Student(name="Diya Nair", email="diya.nair@example.edu", phone="9000001002", college="NIT Trichy", department="Mechanical Engineering", graduation_year=2026, status="HR Interview", online_score=86, technical_status="Cleared", hr_status="Pending"),
-            Student(name="Kabir Shah", email="kabir.shah@example.edu", phone="9000001003", college="VIT Vellore", department="Electronics", graduation_year=2027, status="Technical Interview", online_score=78),
-            Student(name="Meera Iyer", email="meera.iyer@example.edu", phone="9000001004", college="Anna University", department="Information Technology", graduation_year=2026, status="Online Test", online_score=67),
-            Student(name="Rohan Das", email="rohan.das@example.edu", phone="9000001005", college="IIT Madras", department="Electrical Engineering", graduation_year=2027),
-            Student(name="Ananya Rao", email="ananya.rao@example.edu", phone="9000001006", college="NIT Trichy", department="Computer Science", graduation_year=2026, status="Rejected", online_score=48, rejection_reason="Online test score below qualifying threshold"),
-        ])
+        college_names = list(db.scalars(select(College.name).order_by(College.id)))
+        locations = ["Chennai, Tamil Nadu", "Bengaluru, Karnataka", "Hyderabad, Telangana", "Pune, Maharashtra", "Delhi, NCR", "Kochi, Kerala", "Coimbatore, Tamil Nadu"]
+        while len(college_names) < 30:
+            n = len(college_names) + 1
+            name = f"Campus Partner Institute {n:02d}"
+            db.add(College(name=name, location=locations[(n - 1) % len(locations)], tier=["A", "B", "C"][(n - 1) % 3], contact=f"placement{n:02d}@campus.example"))
+            college_names.append(name)
+        db.flush()
+
+        drive_count = db.scalar(select(func.count()).select_from(Drive)) or 0
+        if drive_count == 0:
+            db.add_all([
+                Drive(title="Hyundai Engineering Graduate Drive", college="IIT Madras", date="2026-08-12", positions=18, status="Active"),
+                Drive(title="Campus Technology Hiring 2026", college="NIT Trichy", date="2026-08-20", positions=12, status="Active"),
+                Drive(title="Mobility Systems Internship", college="VIT Vellore", date="2026-09-03", positions=20, status="Upcoming"),
+            ])
+            db.flush()
+        drive_count = db.scalar(select(func.count()).select_from(Drive)) or 0
+        while drive_count < 30:
+            n = drive_count + 1
+            college = college_names[(n - 1) % len(college_names)]
+            month = 1 + ((n - 1) // 10)
+            day = 5 + ((n - 1) % 10) * 2
+            db.add(Drive(title=f"Hyundai Campus Hiring Drive {n:02d}", college=college, date=f"2027-{month:02d}-{day:02d}", positions=8 + (n % 18), status="Upcoming" if n % 3 else "Active"))
+            drive_count += 1
+
+        if (db.scalar(select(func.count()).select_from(Student)) or 0) == 0:
+            db.add_all([
+                Student(name="Aarav Raman", email="aarav.raman@example.edu", phone="9000001001", college="IIT Madras", department="Computer Science", graduation_year=2026, status="Selected", online_score=92, technical_status="Cleared", hr_status="Selected"),
+                Student(name="Diya Nair", email="diya.nair@example.edu", phone="9000001002", college="NIT Trichy", department="Mechanical Engineering", graduation_year=2026, status="HR Interview", online_score=86, technical_status="Cleared", hr_status="Pending"),
+                Student(name="Kabir Shah", email="kabir.shah@example.edu", phone="9000001003", college="VIT Vellore", department="Electronics", graduation_year=2027, status="Technical Interview", online_score=78),
+                Student(name="Meera Iyer", email="meera.iyer@example.edu", phone="9000001004", college="Anna University", department="Information Technology", graduation_year=2026, status="Online Test", online_score=67),
+                Student(name="Rohan Das", email="rohan.das@example.edu", phone="9000001005", college="IIT Madras", department="Electrical Engineering", graduation_year=2027),
+                Student(name="Ananya Rao", email="ananya.rao@example.edu", phone="9000001006", college="NIT Trichy", department="Computer Science", graduation_year=2026, status="Rejected", online_score=48, rejection_reason="Online test score below qualifying threshold"),
+            ])
+            db.flush()
+        departments = ["Computer Science", "Mechanical Engineering", "Electrical Engineering", "Electronics", "Information Technology", "Automotive Engineering"]
+        stage_data = {
+            "Registered": (None, "Pending", "Pending", None),
+            "Online Test": (None, "Pending", "Pending", None),
+            "Technical Interview": ("score", "Pending", "Pending", None),
+            "HR Interview": ("score", "Technical Cleared", "Pending", None),
+            "Selected": ("score", "Technical Cleared", "Selected", None),
+            "Rejected": ("score", "Technical Rejected", "Rejected", "Did not meet the round qualification criteria"),
+        }
+        sequence = db.scalar(select(func.count()).select_from(Student)) or 0
+        for stage, (score_kind, technical, hr, rejection) in stage_data.items():
+            stage_count = db.scalar(select(func.count()).select_from(Student).where(Student.status == stage)) or 0
+            while stage_count < 30:
+                sequence += 1
+                score = None if stage == "Registered" else (42 + ((sequence * 7) % 58) if stage == "Online Test" else 62 + ((sequence * 5) % 39))
+                db.add(Student(
+                    name=f"Demo Candidate {sequence:03d}",
+                    email=f"demo.candidate{sequence:03d}@example.edu",
+                    phone=f"9100{sequence:06d}",
+                    college=college_names[(sequence - 1) % len(college_names)],
+                    department=departments[(sequence - 1) % len(departments)],
+                    graduation_year=2026 + (sequence % 2),
+                    status=stage,
+                    online_score=score,
+                    technical_status=technical,
+                    hr_status=hr,
+                    rejection_reason=rejection,
+                ))
+                stage_count += 1
         db.commit()
 
 seed_demo_data()
@@ -126,6 +179,16 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def require_auth(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        if not payload.get("sub"):
+            raise HTTPException(status_code=401, detail="Invalid token")
+        return payload
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
 
 
 
@@ -209,7 +272,7 @@ def login(payload: LoginRequest):
     return {"access_token": token, "token_type": "bearer", "email": payload.email}
 
 
-@app.get("/students")
+@app.get("/students", dependencies=[Depends(require_auth)])
 def list_students(search: str = "", college: str = "", department: str = "", graduation_year: int | None = None, stage: str = "", limit: int = 100, offset: int = 0, db: Session = Depends(get_db)):
     query = select(Student)
     if search: query = query.where(Student.name.ilike(f"%{search}%") | Student.email.ilike(f"%{search}%") | Student.college.ilike(f"%{search}%"))
@@ -220,7 +283,7 @@ def list_students(search: str = "", college: str = "", department: str = "", gra
     return [student_json(s) for s in db.scalars(query.order_by(Student.id.desc()).offset(max(offset, 0)).limit(min(max(limit, 1), 500)))]
 
 
-@app.post("/students")
+@app.post("/students", dependencies=[Depends(require_auth)])
 def create_student(payload: StudentCreate, db: Session = Depends(get_db)):
     existing_email = db.scalar(select(Student).where(Student.email == payload.email.lower()))
     if existing_email:
@@ -237,7 +300,7 @@ def create_student(payload: StudentCreate, db: Session = Depends(get_db)):
     return student_json(student)
 
 
-@app.post("/students/import-csv")
+@app.post("/students/import-csv", dependencies=[Depends(require_auth)])
 async def import_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
     if not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Please upload a CSV file")
@@ -266,28 +329,28 @@ async def import_csv(file: UploadFile = File(...), db: Session = Depends(get_db)
     db.commit()
     return {"imported": imported, "failed": len(results)-imported, "results": results}
 
-@app.get("/students/import-template")
+@app.get("/students/import-template", dependencies=[Depends(require_auth)])
 def student_import_template():
     return {"headers": ["name", "email", "phone", "college", "department", "graduation_year"]}
 
-@app.get("/colleges/import-template")
+@app.get("/colleges/import-template", dependencies=[Depends(require_auth)])
 def college_import_template():
     return {"headers": ["name", "location", "tier", "contact"]}
 
 
-@app.get("/students/import-template.csv")
+@app.get("/students/import-template.csv", dependencies=[Depends(require_auth)])
 def student_csv_template():
     content = "name,email,phone,college,department,graduation_year\nAarav Raman,aarav@example.edu,9000000001,IIT Madras,Computer Science,2026\n"
     return Response(content, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=student-import-template.csv"})
 
 
-@app.get("/colleges/import-template.csv")
+@app.get("/colleges/import-template.csv", dependencies=[Depends(require_auth)])
 def college_csv_template():
     content = "name,location,tier,contact\nIIT Madras,Chennai,A,placement@iitm.ac.in\n"
     return Response(content, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=college-import-template.csv"})
 
 
-@app.post("/students/csv-preview")
+@app.post("/students/csv-preview", dependencies=[Depends(require_auth)])
 async def preview_student_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Please upload a CSV file")
@@ -317,7 +380,7 @@ async def preview_student_csv(file: UploadFile = File(...), db: Session = Depend
     return {"preview": results, "valid": sum(1 for r in results if r["valid"]), "invalid": sum(1 for r in results if not r["valid"])}
 
 
-@app.post("/colleges/csv-preview")
+@app.post("/colleges/csv-preview", dependencies=[Depends(require_auth)])
 async def preview_college_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Please upload a CSV file")
@@ -337,7 +400,7 @@ async def preview_college_csv(file: UploadFile = File(...), db: Session = Depend
         results.append({"row": row_number, "data": values, "valid": not errors, "reason": "; ".join(errors) if errors else "Ready to import"})
     return {"preview": results, "valid": sum(1 for r in results if r["valid"]), "invalid": sum(1 for r in results if not r["valid"])}
 
-@app.post("/colleges/import-csv")
+@app.post("/colleges/import-csv", dependencies=[Depends(require_auth)])
 async def import_colleges(file: UploadFile = File(...), db: Session = Depends(get_db)):
     if not file.filename or not file.filename.lower().endswith(".csv"): raise HTTPException(status_code=400, detail="Please upload a CSV file")
     reader = csv.DictReader(io.StringIO((await file.read()).decode("utf-8-sig")))
@@ -357,7 +420,7 @@ async def import_colleges(file: UploadFile = File(...), db: Session = Depends(ge
     return {"imported":imported,"failed":len(results)-imported,"results":results}
 
 
-@app.post("/students/{student_id}/resume")
+@app.post("/students/{student_id}/resume", dependencies=[Depends(require_auth)])
 async def upload_resume(student_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
     student = db.get(Student, student_id)
     if not student:
@@ -374,7 +437,7 @@ async def upload_resume(student_id: int, file: UploadFile = File(...), db: Sessi
     return {"resume_url": student.resume_url}
 
 
-@app.post("/students/{student_id}/online-test")
+@app.post("/students/{student_id}/online-test", dependencies=[Depends(require_auth)])
 def update_score(student_id: int, payload: ScoreUpdate, db: Session = Depends(get_db)):
     if payload.score < 0 or payload.score > 100:
         raise HTTPException(status_code=400, detail="Score must be between 0 and 100")
@@ -388,42 +451,55 @@ def update_score(student_id: int, payload: ScoreUpdate, db: Session = Depends(ge
     return student_json(student)
 
 
-@app.post("/students/{student_id}/interview")
+@app.post("/students/{student_id}/interview", dependencies=[Depends(require_auth)])
 def update_interview(student_id: int, payload: InterviewUpdate, db: Session = Depends(get_db)):
     student = db.get(Student, student_id)
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
     if payload.stage == "technical":
         student.technical_status = payload.status
-        student.status = "Technical Interview" if payload.status != "Technical Cleared" else "HR Interview"
+        student.status = "HR Interview" if payload.status == "Technical Cleared" else "Rejected" if "Rejected" in payload.status else "Technical Interview"
     elif payload.stage == "hr":
         student.hr_status = payload.status
-        student.status = "Selected" if payload.status == "Selected" else "HR Interview"
+        student.status = "Selected" if payload.status == "Selected" else "Rejected" if payload.status == "Rejected" else "HR Interview"
     else:
         raise HTTPException(status_code=400, detail="Invalid interview stage")
+    if "Rejected" in payload.status:
+        if not payload.rejection_reason or not payload.rejection_reason.strip():
+            raise HTTPException(status_code=400, detail="Rejection reason is required")
+        student.rejection_reason = payload.rejection_reason.strip()
     db.commit()
     db.refresh(student)
     return student_json(student)
 
 
-@app.post("/bulk/students/interview")
+@app.post("/bulk/students/interview", dependencies=[Depends(require_auth)])
 def bulk_update_interview(payload: BulkInterviewUpdate, db: Session = Depends(get_db)):
     if not payload.student_ids:
         raise HTTPException(status_code=400, detail="Select at least one student")
+    if payload.stage not in {"technical", "hr"}:
+        raise HTTPException(status_code=400, detail="Invalid interview stage")
+    if "Rejected" in payload.status and not (payload.rejection_reason or "").strip():
+        raise HTTPException(status_code=400, detail="Rejection reason is required")
     updated = []
     for student_id in set(payload.student_ids):
         student = db.get(Student, student_id)
         if not student:
-            continue
+            raise HTTPException(status_code=404, detail=f"Student {student_id} not found; no candidates were updated")
         if payload.stage == "technical":
+            if (student.online_score or 0) < 60:
+                raise HTTPException(status_code=400, detail=f"{student.name} has not met the online test threshold")
             student.technical_status = payload.status
-            student.status = "HR Interview" if payload.status == "Technical Cleared" else "Technical Interview"
+            student.status = "HR Interview" if payload.status == "Technical Cleared" else "Rejected" if "Rejected" in payload.status else "Technical Interview"
         elif payload.stage == "hr":
+            if student.technical_status not in {"Cleared", "Technical Cleared"}:
+                raise HTTPException(status_code=400, detail=f"{student.name} has not cleared the technical round")
             student.hr_status = payload.status
-            student.status = "Selected" if payload.status == "Selected" else "HR Interview"
+            student.status = "Selected" if payload.status == "Selected" else "Rejected" if payload.status == "Rejected" else "HR Interview"
             if payload.status == "Rejected":
-                student.status = "Rejected"
-                student.rejection_reason = payload.rejection_reason or "Rejected during HR interview"
+                student.rejection_reason = payload.rejection_reason.strip()
+        if "Rejected" in payload.status and payload.stage == "technical":
+            student.rejection_reason = payload.rejection_reason.strip()
         else:
             raise HTTPException(status_code=400, detail="Invalid interview stage")
         updated.append(student_id)
@@ -431,7 +507,7 @@ def bulk_update_interview(payload: BulkInterviewUpdate, db: Session = Depends(ge
     return {"updated": updated, "count": len(updated)}
 
 
-@app.get("/reports/summary")
+@app.get("/reports/summary", dependencies=[Depends(require_auth)])
 def report_summary(db: Session = Depends(get_db)):
     students = list(db.scalars(select(Student)))
     colleges = list(db.scalars(select(College)))
@@ -450,7 +526,7 @@ def report_summary(db: Session = Depends(get_db)):
     }
 
 
-@app.get("/reports/students.csv")
+@app.get("/reports/students.csv", dependencies=[Depends(require_auth)])
 def export_students_csv(college: str = "", department: str = "", graduation_year: int | None = None, stage: str = "", db: Session = Depends(get_db)):
     query = select(Student)
     if college:
@@ -469,7 +545,7 @@ def export_students_csv(college: str = "", department: str = "", graduation_year
     return Response(output.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=student-report.csv"})
 
 
-@app.get("/colleges")
+@app.get("/colleges", dependencies=[Depends(require_auth)])
 def list_colleges(search: str = "", tier: str = "", limit: int = 100, offset: int = 0, db: Session = Depends(get_db)):
     query = select(College)
     if search:
@@ -480,7 +556,7 @@ def list_colleges(search: str = "", tier: str = "", limit: int = 100, offset: in
     return [{"id": c.id, "name": c.name, "location": c.location, "tier": c.tier, "contact": c.contact} for c in items]
 
 
-@app.get("/colleges/page")
+@app.get("/colleges/page", dependencies=[Depends(require_auth)])
 def college_page(search: str = "", tier: str = "", page: int = 1, page_size: int = 10, db: Session = Depends(get_db)):
     query = select(College)
     if search:
@@ -492,7 +568,7 @@ def college_page(search: str = "", tier: str = "", page: int = 1, page_size: int
     return {"items": [{"id": c.id, "name": c.name, "location": c.location, "tier": c.tier, "contact": c.contact} for c in items], "total": total}
 
 
-@app.post("/colleges")
+@app.post("/colleges", dependencies=[Depends(require_auth)])
 def create_college(payload: CollegeCreate, db: Session = Depends(get_db)):
     college = College(**payload.model_dump())
     db.add(college)
@@ -501,7 +577,7 @@ def create_college(payload: CollegeCreate, db: Session = Depends(get_db)):
     return {"id": college.id, "name": college.name, "location": college.location, "tier": college.tier, "contact": college.contact}
 
 
-@app.get("/drives")
+@app.get("/drives", dependencies=[Depends(require_auth)])
 def list_drives(search: str = "", college: str = "", status: str = "", limit: int = 100, offset: int = 0, db: Session = Depends(get_db)):
     query = select(Drive)
     if search:
@@ -514,7 +590,7 @@ def list_drives(search: str = "", college: str = "", status: str = "", limit: in
     return [{"id": d.id, "title": d.title, "college": d.college, "date": d.date, "positions": d.positions, "status": d.status} for d in items]
 
 
-@app.get("/drives/page")
+@app.get("/drives/page", dependencies=[Depends(require_auth)])
 def drive_page(search: str = "", college: str = "", status: str = "", page: int = 1, page_size: int = 10, db: Session = Depends(get_db)):
     query = select(Drive)
     if search:
@@ -528,7 +604,7 @@ def drive_page(search: str = "", college: str = "", status: str = "", page: int 
     return {"items": [{"id": d.id, "title": d.title, "college": d.college, "date": d.date, "positions": d.positions, "status": d.status} for d in items], "total": total}
 
 
-@app.post("/drives")
+@app.post("/drives", dependencies=[Depends(require_auth)])
 def create_drive(payload: DriveCreate, db: Session = Depends(get_db)):
     drive = Drive(**payload.model_dump())
     db.add(drive)
