@@ -5,12 +5,14 @@ Responsive React + TypeScript frontend and FastAPI backend for campus recruitmen
 ## Features
 
 - Persistent students, colleges, drives, test scores, and interview progression
-- CSV student import
+- Student and college CSV import with preview, templates, and row-level results
+- Search, filters, sorting, pagination, and filtered CSV exports
+- Sample colleges, drives, and applicants on a new empty database
 - Resume upload support
 - Online-test mark-range filter
-- Protected API routes with JWT authentication
-- Any valid email/password pair can create a local demo session
-- 5-second live polling from the frontend
+- Direct dashboard access without a login page
+- Public local and production recruitment APIs
+- 30-second refresh polling from the frontend
 
 ## Local development
 
@@ -86,9 +88,15 @@ Vercel will provide the public HTTPS frontend URL. Update `CORS_ORIGINS` on Rend
 
 The included file storage is local disk and is suitable for local development or a Render disk. Render ephemeral filesystem storage is not permanent, and the free tier has no attached persistent disk. For permanent resume storage on free tiers, use Cloudinary or Supabase Storage and set the returned public URL in `resume_url`; the current upload implementation does not require an external account for local testing.
 
-## Authentication
+## Access
 
-The requested demo login accepts any non-empty email/password combination and returns a JWT. This should not be used for sensitive production data; replace it with administrator/password validation when a real user directory is required.
+The recruitment dashboard opens directly and does not require login. In a public production deployment, place access-control protection such as an identity-aware proxy, VPN, or authenticated hosting platform in front of the application if it contains sensitive student data.
+
+## CSV imports
+
+Student template columns: `name,email,phone,college,department,graduation_year`.
+College template columns: `name,location,tier,contact` (`tier` is optional).
+The import screens preview the first rows; after confirmation, the API returns each source row number with its success or validation reason. Existing records and duplicates within the upload are rejected explicitly.
 
 ## Database backup
 
@@ -97,3 +105,5 @@ $env:DATABASE_URL="postgresql://..."
 pg_dump "$env:DATABASE_URL" --format=custom --file=campusconnect.backup
 pg_restore --clean --dbname="$env:DATABASE_URL" campusconnect.backup
 ```
+
+For SQLite local development, stop the backend and copy `backend/campus.db` to a safe location. Restore by stopping the backend and replacing that file with the backup copy. Also back up the configured upload directory if resume files must be retained.
