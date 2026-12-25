@@ -54,7 +54,7 @@ Open `http://localhost:5173`.
 |---|---|
 | `DATABASE_URL` | Neon PostgreSQL connection string |
 | `JWT_SECRET` | long random secret |
-| `CORS_ORIGINS` | `https://your-project.vercel.app` |
+| `CORS_ORIGINS` | `https://campusconnect-web-kq7a.onrender.com` |
 | `UPLOAD_DIR` | `/tmp/uploads` or persistent disk path |
 
 Neon PostgreSQL connection strings must use `postgresql://` or `postgres://`.
@@ -82,7 +82,7 @@ Neon PostgreSQL connection strings must use `postgresql://` or `postgres://`.
 3. Set `VITE_API_URL` to the public Render URL.
 4. Deploy.
 
-Vercel will provide the public HTTPS frontend URL. Update `CORS_ORIGINS` on Render to that exact URL.
+Set `CORS_ORIGINS` on Render to the exact public frontend origin. The current Render frontend origin is included in the backend defaults; add any other deployed frontend origins as comma-separated values.
 
 ## Persistent uploads
 

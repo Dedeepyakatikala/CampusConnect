@@ -18,6 +18,20 @@ def test_health():
     assert client.get("/health").status_code == 200
 
 
+def test_live_frontend_origin_is_allowed_by_cors():
+    origin = "https://campusconnect-web-kq7a.onrender.com"
+    response = client.options(
+        "/students",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == origin
+
+
 def test_duplicate_email_and_phone_validation():
     headers = auth_headers()
     payload = {

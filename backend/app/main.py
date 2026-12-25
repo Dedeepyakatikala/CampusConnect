@@ -159,10 +159,17 @@ seed_demo_data()
 
 app = FastAPI(title="Hyundai CampusConnect API", version="1.0.0")
 
-origins = [origin.strip() for origin in os.getenv(
-    "CORS_ORIGINS",
-    "http://localhost:5173,http://127.0.0.1:5173",
-).split(",") if origin.strip()]
+origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+frontend_origin = "https://campusconnect-web-kq7a.onrender.com"
+if frontend_origin not in origins:
+    origins.append(frontend_origin)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
