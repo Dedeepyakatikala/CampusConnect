@@ -1,4 +1,7 @@
 import os
+from datetime import datetime, timedelta, timezone
+
+from jose import jwt
 from fastapi.testclient import TestClient
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_campus.db"
@@ -16,6 +19,23 @@ def auth_headers():
 
 def test_health():
     assert client.get("/health").status_code == 200
+
+
+def test_login_token_expires_after_seven_days():
+    issued_before = datetime.now(timezone.utc)
+    response = client.post(
+        "/auth/login",
+        json={"email": "admin@example.com", "password": "test"},
+    )
+    issued_after = datetime.now(timezone.utc)
+
+    assert response.status_code == 200
+    claims = jwt.get_unverified_claims(response.json()["access_token"])
+    expires_at = datetime.fromtimestamp(claims["exp"], timezone.utc)
+    expiry_delta = timedelta(days=7)
+
+    assert issued_before + expiry_delta - timedelta(seconds=1) <= expires_at
+    assert expires_at <= issued_after + expiry_delta
 
 
 def test_live_frontend_origin_is_allowed_by_cors():

@@ -287,7 +287,7 @@ def login(payload: LoginRequest):
     if not payload.email or not payload.password:
         raise HTTPException(status_code=400, detail="Email and password are required")
     token = jwt.encode(
-        {"sub": payload.email, "exp": datetime.utcnow() + timedelta(hours=12)},
+        {"sub": payload.email, "exp": datetime.utcnow() + timedelta(days=7)},
         JWT_SECRET,
         algorithm=JWT_ALGORITHM,
     )
